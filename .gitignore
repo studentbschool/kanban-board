@@ -1,0 +1,24 @@
+# Fichiers compilés Java
+*.class
+out/
+bin/
+target/
+build/
+
+# IDE IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# IDE Eclipse
+.classpath
+.project
+.settings/
+
+# IDE VS Code
+.vscode/
+
+# Système (macOS / Windows)
+.DS_Store
+Thumbs.db
