@@ -1,54 +1,97 @@
 package fr.codingfactory.kanban.model;
 
 import fr.codingfactory.kanban.exception.TransitionInvalideException;
-import fr.codingfactory.kanban.repository.Identifiable;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
-import java.util.Objects;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
-public class Tache implements Identifiable<Long>, Comparable<Tache> {
+@Entity
+public class Tache implements Comparable<Tache> {
     private static final Comparator<Tache> ORDRE_PRIORITE = Comparator
             .comparing(Tache::getPriorite).reversed()
             .thenComparing(Tache::getEcheance, Comparator.nullsLast(Comparator.naturalOrder()))
-            .thenComparing(Tache::getId);
+            .thenComparing(Tache::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
-    private final Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
     private String titre;
-    private String description;
-    private Statut statut;
-    private Priorite priorite;
-    private LocalDate echeance;
-    private Utilisateur assigne;
-    private final Set<String> etiquettes;
 
-    public Tache(Long id, String titre, String description, Priorite priorite, LocalDate echeance) {
-        if (id == null) {
-            throw new IllegalArgumentException("L'identifiant de la tâche ne peut pas être null.");
-        }
+    @Column(length = 1000)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Statut statut;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Priorite priorite;
+
+    private LocalDate echeance;
+
+    @ManyToOne
+    @JoinColumn(name = "assigne_id")
+    private Utilisateur assigne;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "tache_etiquettes", joinColumns = @JoinColumn(name = "tache_id"))
+    @Column(name = "etiquette")
+    private Set<String> etiquettes = new HashSet<>();
+
+    @ManyToOne
+    @JoinColumn(name = "projet_id")
+    private Projet projet;
+
+    // Sert à la cascade de suppression ; pour lire : CommentaireRepository.findByTacheIdOrderByDateAsc
+    @OneToMany(mappedBy = "tache", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Commentaire> commentaires = new ArrayList<>();
+
+    // Requis par JPA
+    protected Tache() {
+    }
+
+    public Tache(String titre, String description, Priorite priorite, LocalDate echeance) {
         if (titre == null || titre.isBlank()) {
             throw new IllegalArgumentException("Le titre de la tâche est obligatoire.");
         }
         if (priorite == null) {
             throw new IllegalArgumentException("La priorité de la tâche ne peut pas être null.");
         }
-        this.id = id;
         this.titre = titre;
         this.description = description != null ? description : "";
         this.statut = Statut.A_FAIRE;
         this.priorite = priorite;
         this.echeance = echeance;
-        this.etiquettes = new LinkedHashSet<>();
     }
 
-    public Tache(Long id, String titre, Priorite priorite, LocalDate echeance) {
-        this(id, titre, "", priorite, echeance);
+    public Tache(String titre, Priorite priorite, LocalDate echeance) {
+        this(titre, "", priorite, echeance);
     }
 
-    @Override
     public Long getId() {
         return id;
     }
@@ -99,8 +142,16 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
         return assigne;
     }
 
-    public Set<String> getEtiquettes() {
-        return Collections.unmodifiableSet(etiquettes);
+    public SortedSet<String> getEtiquettes() {
+        return Collections.unmodifiableSortedSet(new TreeSet<>(etiquettes));
+    }
+
+    public Projet getProjet() {
+        return projet;
+    }
+
+    public void setProjet(Projet projet) {
+        this.projet = projet;
     }
 
     public void assigner(Utilisateur utilisateur) {
@@ -141,12 +192,13 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
         if (!(o instanceof Tache autre)) {
             return false;
         }
-        return Objects.equals(id, autre.id);
+        return id != null && id.equals(autre.id);
     }
 
+    // Constant : l'id passe de null à une valeur au moment du save
     @Override
     public int hashCode() {
-        return Objects.hash(id);
+        return Tache.class.hashCode();
     }
 
     @Override

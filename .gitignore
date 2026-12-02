@@ -22,3 +22,6 @@ build/
 # Système (macOS / Windows)
 .DS_Store
 Thumbs.db
+
+# Base de données H2 (chacun garde la sienne)
+data/

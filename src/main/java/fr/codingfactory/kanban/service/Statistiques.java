@@ -98,7 +98,7 @@ public class Statistiques {
         return taches.stream()
                 .filter(t -> t.getAssigne() != null)
                 .collect(Collectors.groupingBy(
-                        t -> t.getAssigne().nom(),
+                        t -> t.getAssigne().getNom(),
                         TreeMap::new,
                         Collectors.mapping(Tache::getTitre, Collectors.joining(", "))
                 ))

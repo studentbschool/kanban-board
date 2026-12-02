@@ -1,51 +1,70 @@
-# TP 1 — Le socle du Kanban (`KanbanBoard`)
+# KanbanBoard — Sprint 1 : la persistance
 
-Socle Java moderne (JDK 17+) pour l'application **KanbanBoard** : modèle métier, repository générique en mémoire, exceptions métier et statistiques avec les streams.
+Application Kanban en Java 17 et Spring Boot 4. Le socle du TP 1 (modèle, exceptions, statistiques) est désormais enregistré dans une base H2 avec Spring Data JPA (TP 2).
 
 ## Membres de l'équipe
 
 - Ivan Besevic
 
+## Lancer l'application
+
+Ouvrir dans IntelliJ le dossier qui contient `pom.xml`, charger le projet Maven, puis lancer `KanbanApplication` (▶). Ou, si Maven est installé :
+
+```bash
+mvn spring-boot:run
+```
+
+Le scénario `DemoKanban` s'affiche dans la console. Au premier lancement, il crée les données ; aux suivants, il les retrouve (« Au démarrage : 3 tâche(s) enregistrée(s) »). Pour repartir d'une base neuve : arrêter l'application et supprimer le dossier `data/`.
+
+## Ouvrir la console H2
+
+Pendant que l'application tourne : <http://localhost:8080/h2-console>
+
+| Champ | Valeur |
+|---|---|
+| JDBC URL | `jdbc:h2:file:./data/kanban` |
+| User Name | `sa` |
+| Password | *(vide)* |
+
 ## Structure du projet
 
 ```text
-TP1/
-├── .gitignore
-├── README.md
-└── src/
-    └── fr/codingfactory/kanban/
-        ├── App.java
-        ├── model/
-        │   ├── Statut.java
-        │   ├── Priorite.java
-        │   ├── Utilisateur.java
-        │   ├── Tache.java
-        │   └── Projet.java
-        ├── repository/
-        │   ├── Identifiable.java
-        │   ├── Repository.java
-        │   └── InMemoryRepository.java
-        ├── exception/
-        │   ├── KanbanException.java
-        │   ├── TacheIntrouvableException.java
-        │   ├── UtilisateurIntrouvableException.java
-        │   └── TransitionInvalideException.java
-        └── service/
-            └── Statistiques.java
+src/main/java/fr/codingfactory/kanban/
+├── KanbanApplication.java
+├── config/       DemoKanban (scénario de démonstration)
+├── model/        Tache, Utilisateur, Projet, Commentaire (entités), Statut, Priorite
+├── repository/   TacheRepository, UtilisateurRepository, ProjetRepository, CommentaireRepository
+├── service/      TacheService, UtilisateurService, ProjetService, CommentaireService, Statistiques
+└── exception/    KanbanException et ses sous-classes
 ```
 
-## Compilation et exécution
+## Schéma des tables
 
-Depuis le dossier `TP1` :
+| Table | Colonnes |
+|---|---|
+| `utilisateur` | `id` (PK), `nom`, `email` (unique) |
+| `projet` | `id` (PK), `nom` |
+| `tache` | `id` (PK), `titre`, `description`, `statut`, `priorite`, `echeance`, `assigne_id` (FK utilisateur), `projet_id` (FK projet) |
+| `tache_etiquettes` | `tache_id` (FK tache), `etiquette` |
+| `commentaire` | `id` (PK), `texte`, `date`, `auteur_id` (FK utilisateur), `tache_id` (FK tache) |
 
-```bash
-javac -d out $(find src -name "*.java")
-java -cp out fr.codingfactory.kanban.App
-```
+Supprimer un projet supprime ses tâches ; supprimer une tâche supprime ses commentaires.
+
+## TP 2 — Questions sur la recherche
+
+### Pourquoi `left join` et pas `join` ?
+
+Un `join` ne garde que les tâches qui ont une correspondance. Avec `join t.assigne a`, les tâches non assignées (comme « Écrire le README ») disparaîtraient de tous les résultats, même sans filtre sur l'utilisateur. Même raison pour les étiquettes.
+
+### Pourquoi `distinct` ?
+
+La jointure produit une ligne par étiquette : sans `distinct`, une tâche à deux étiquettes pourrait apparaître deux fois.
 
 ---
 
-## Réponses aux questions (Q1 à Q5)
+## TP 1 — Réponses aux questions (Q1 à Q5)
+
+> Ces réponses portent sur le code du TP 1 : depuis le TP 2, `Utilisateur` est une entité et le repository en mémoire est remplacé par Spring Data JPA.
 
 ### Q1. Pourquoi un `record` pour `Utilisateur` mais pas pour `Tache` ?
 
